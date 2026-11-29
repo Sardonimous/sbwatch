@@ -40,7 +40,7 @@ Credentials are stored in the Roku registry on the device, never in the package.
 | Lists | Left / Right | move between category list, channel list, guide panel |
 | Category list | first rows | Search ...; Filter categories ... (the filter is remembered) |
 | Category list | Right | open the category (a list that is already showing it is kept, not fetched again) |
-| Category list | A | search inside the highlighted category only |
+| Category list | A | open the highlighted category (the list that is already showing it is kept), then search: channel / movie / series search is limited to that category, and the program-guide search covers its channel list |
 | Category list | Replay | Live TV: open the category and its full guide |
 | Channel list | `*` | add / remove favorite |
 | Favorites list | `*` | menu: Move (Up/Down, OK to drop, Back to cancel), Move to top, Remove |

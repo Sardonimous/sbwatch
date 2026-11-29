@@ -40,6 +40,7 @@ sub init()
     m.prevChan = invalid
     m.playingName = ""
     m.guideAfterLoad = false
+    m.searchAfterLoad = invalid
     m.pendingRecent = invalid
     m.capChan = 1
 
@@ -344,6 +345,7 @@ end sub
 ' ---------------------------------------------------------------------
 
 sub onCatSelected(event as Object)
+    m.searchAfterLoad = invalid
     selectCategory(event.getData(), false)
 end sub
 
@@ -406,6 +408,9 @@ sub openFocusedCategory(wantGuide as Boolean)
         m.chList.setFocus(true)
         scheduleEpg()
         if wantGuide and m.mode = "live" then openGuide()
+        ps = m.searchAfterLoad
+        m.searchAfterLoad = invalid
+        if ps <> invalid then openPendingSearch(ps)
     else
         selectCategory(idx, wantGuide)
     end if
@@ -417,6 +422,7 @@ sub onStreams(event as Object)
     if t.param <> m.curCat then return
     if t.errorMsg <> "" then
         m.guideAfterLoad = false
+        m.searchAfterLoad = invalid
         showStatus("Could not load the list: " + t.errorMsg, 0)
         return
     end if
@@ -428,6 +434,8 @@ end sub
 sub showChannels(node as Object, emptyMsg as String)
     wantGuide = m.guideAfterLoad
     m.guideAfterLoad = false
+    wantSearch = m.searchAfterLoad
+    m.searchAfterLoad = invalid
     showStars = false
     if m.curCat <> "__fav" then
         slk = m.listKind
@@ -447,6 +455,7 @@ sub showChannels(node as Object, emptyMsg as String)
     showStatus(n.ToStr() + " " + listNoun(), 3)
     scheduleEpg()
     if wantGuide and m.mode = "live" then openGuide()
+    if wantSearch <> invalid then openPendingSearch(wantSearch)
 end sub
 
 function currentFocusedItem() as Object
@@ -1230,6 +1239,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         end if
     else if key = "replay" then
         if m.catList.isInFocusChain() then
+            m.searchAfterLoad = invalid
             if m.mode = "live" then openFocusedCategory(true)
             return true
         else if m.chList.isInFocusChain() then
@@ -1246,6 +1256,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         end if
     else if key = "right" then
         if m.catList.isInFocusChain() then
+            m.searchAfterLoad = invalid
             openFocusedCategory(false)
             return true
         else if m.chList.isInFocusChain() and m.epgList.visible then
@@ -1297,9 +1308,9 @@ sub updateHint()
         if lk <> "seasons" and lk <> "episodes" and txt <> "" then txt = txt + "     B: sort"
     else if m.catList.isInFocusChain() then
         if m.mode = "live" then
-            txt = "CATEGORIES     OK or Right: open     A: search in it     Replay: full guide     *: change provider     Back: exit"
+            txt = "CATEGORIES     OK or Right: open     A: open and search     Replay: full guide     *: change provider     Back: exit"
         else
-            txt = "CATEGORIES     OK or Right: open     A: search in it     *: change provider     Back: exit"
+            txt = "CATEGORIES     OK or Right: open     A: open and search     *: change provider     Back: exit"
         end if
     end if
     if txt <> "" then m.hint.text = txt

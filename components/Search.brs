@@ -187,6 +187,10 @@ sub openSearchDialog()
 end sub
 
 ' A on a category row: search inside that one category only
+' A on a category row: open (select) the category, then search. The channel search is
+' limited to that category; the program-guide search then covers its channel list.
+' Favorites / Recently Watched / Continue Watching rows are selected and searched
+' without a category limit.
 sub searchFocusedCategory()
     c0 = m.catList.content
     if c0 = invalid then return
@@ -196,12 +200,24 @@ sub searchFocusedCategory()
         openSearchDialog()
         return
     end if
-    if Left(cat.id, 2) = "__" then
-        showStatus("Highlight a category to search inside it", 3)
+    if cat.id = "__filter" or cat.id = "__mode" then
+        showStatus("Highlight a category to open it and search", 3)
         return
     end if
-    m.searchScopeCat = cat.id
-    m.searchScopeName = cat.title
+    cid = cat.id
+    nm = cat.title
+    if Left(cat.id, 2) = "__" then
+        cid = ""
+        nm = ""
+    end if
+    m.searchAfterLoad = { cid: cid, name: nm }
+    openFocusedCategory(false)
+end sub
+
+' called once the list of the selected category is showing
+sub openPendingSearch(w as Object)
+    m.searchScopeCat = w.cid
+    m.searchScopeName = w.name
     buildSearchDialog()
 end sub
 
@@ -210,7 +226,7 @@ sub buildSearchDialog()
     dlg.title = "Search"
     if m.mode <> "live" then dlg.title = "Search " + modeName()
     if m.searchScopeCat <> "" then
-        dlg.title = dlg.title + "  (highlighted category only)"
+        dlg.title = dlg.title + "  (this category only)"
     else if m.catFilter <> "" then
         dlg.title = dlg.title + "  (category filter on)"
     end if
