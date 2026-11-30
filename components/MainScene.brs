@@ -16,6 +16,10 @@ sub init()
     m.overlay = m.top.findNode("overlay")
     m.ovName = m.top.findNode("ovName")
     m.ovLogo = m.top.findNode("ovLogo")
+    m.ovNext = m.top.findNode("ovNext")
+    m.ovBarBg = m.top.findNode("ovBarBg")
+    m.ovBarFill = m.top.findNode("ovBarFill")
+    m.seekDisplay = invalid
     m.ovHelp = m.top.findNode("ovHelp")
     m.okPrompt = false
     m.audioCheckTimer = m.top.findNode("audioCheckTimer")
@@ -482,7 +486,16 @@ sub onChFocused()
     if m.video.visible then
         ' while watching, moving the (hidden) list selection = change channel
         idx = m.chList.itemFocused
-        if idx >= 0 and idx <> m.playingIndex then playChannel(idx)
+        if idx >= 0 and idx <> m.playingIndex then
+            d = idx - m.playingIndex
+            if m.playingIndex >= 0 and (d > 1 or d < -1) then
+                ' Rewind / Fast-forward page the hidden list: put the selection back
+                m.chList.jumpToItem = m.playingIndex
+                showStatus("Rewind and fast-forward are not available on live channels", 2)
+                return
+            end if
+            playChannel(idx)
+        end if
         return
     end if
     scheduleEpg()
@@ -621,7 +634,7 @@ sub handleEpg(t as Object, id as String)
     m.epgCache[id] = entry
 
     if id = m.focusedId and not m.guideOpen then applyEpg(entry)
-    if id = m.playingId then setRtl(m.ovEpg, ov, "font:MediumSystemFont", 28, 0)
+    if id = m.playingId then updateBanner()
     if m.guideOpen then drawGuide()
 end sub
 
@@ -691,17 +704,12 @@ sub playChannel(index as Integer)
     m.triedTs = false
     m.playingName = chanName(item)
     setRtl(m.ovName, m.playingName, "font:LargeBoldSystemFont", 36, 0)
-    setRtl(m.ovEpg, "", "font:MediumSystemFont", 28, 0)
     m.playingIcon = ""
     if item.HDPosterUrl <> invalid then m.playingIcon = item.HDPosterUrl
     setLogo(m.ovLogo, m.playingIcon)
 
-    e = cachedEpg(item.id)
-    if e <> invalid then
-        setRtl(m.ovEpg, e.ov, "font:MediumSystemFont", 28, 0)
-    else
-        requestEpg(item.id)
-    end if
+    updateBanner()
+    if cachedEpg(item.id) = invalid then requestEpg(item.id)
 
     m.pendingRecent = { id: item.id, title: chanName(item), icon: m.playingIcon }
     startStream(item.id, "m3u8")
@@ -747,9 +755,12 @@ sub onVideoState()
     st = m.video.state
     if st = "buffering" then
         showStatus("Buffering ...", 0)
+        updateBanner()
+        showOverlayFor(60)
     else if st = "playing" then
         hideStatus()
         flushRecent()
+        if not m.okPrompt then showOverlayFor(3)
     else if st = "error" then
         logVideoError("live " + m.curExt)
         if m.curExt = "m3u8" and not m.triedTs then
@@ -781,6 +792,7 @@ sub stopPlayback()
     m.nerdHideTimer.control = "stop"
     hideStatus()
     m.chList.setFocus(true)
+    if not wasVod then showPlayingChannel()
     scheduleEpg()
     updateHint()
     if wasVod then refreshResumeLabels()
@@ -809,6 +821,9 @@ sub showOverlayFor(secs as Integer)
     m.ovTimer.duration = secs
     m.ovTimer.control = "stop"
     m.ovTimer.control = "start"
+    ' the banner's progress bar is refreshed every second while it is showing
+    m.nerdTimer.control = "stop"
+    m.nerdTimer.control = "start"
 end sub
 
 sub onOvTimer()
@@ -842,7 +857,7 @@ end sub
 
 sub onNerdTimer()
     if m.nerd.visible then updateNerd()
-    if m.overlay.visible and m.vodPlaying then updateVodBanner()
+    if m.overlay.visible then updateBanner()
     if not m.nerd.visible and not m.overlay.visible then m.nerdTimer.control = "stop"
 end sub
 
@@ -1342,16 +1357,11 @@ sub playDirect(id as String, name as String, icon as String)
     m.triedTs = false
     m.playingName = name
     setRtl(m.ovName, name, "font:LargeBoldSystemFont", 36, 0)
-    setRtl(m.ovEpg, "", "font:MediumSystemFont", 28, 0)
     m.playingIcon = icon
     setLogo(m.ovLogo, icon)
 
-    e = cachedEpg(id)
-    if e <> invalid then
-        setRtl(m.ovEpg, e.ov, "font:MediumSystemFont", 28, 0)
-    else
-        requestEpg(id)
-    end if
+    updateBanner()
+    if cachedEpg(id) = invalid then requestEpg(id)
 
     m.pendingRecent = { id: id, title: name, icon: icon }
     startStream(id, "m3u8")
@@ -1384,4 +1394,61 @@ sub flushRecent()
     if p = invalid then return
     m.pendingRecent = invalid
     addRecent(p.id, p.title, p.icon)
+end sub
+
+' ---------------------------------------------------------------------
+' Playback banner: what is on now (with a progress bar) and what is next
+' ---------------------------------------------------------------------
+
+sub updateBanner()
+    if m.vodPlaying then
+        updateVodBanner()
+        return
+    end if
+    nowTxt = ""
+    nextTxt = ""
+    frac = -1.0
+    id = m.playingId
+    if id <> "" and m.epgCache.DoesExist(id) then
+        nw = nowSecs()
+        cur = invalid
+        nxt = invalid
+        for each l in m.epgCache[id].listings
+            if l.start <= nw and l.stop > nw then
+                cur = l
+            else if l.start > nw and nxt = invalid then
+                nxt = l
+            end if
+        end for
+        if cur <> invalid then
+            nowTxt = "NOW  " + fmtTime(cur.start) + " - " + fmtTime(cur.stop) + "     " + cur.title
+            span = cur.stop - cur.start
+            if span > 0 then frac = (nw - cur.start) / span
+        end if
+        if nxt <> invalid then nextTxt = "NEXT  " + fmtTime(nxt.start) + " - " + fmtTime(nxt.stop) + "     " + nxt.title
+    end if
+    if nowTxt = "" then nowTxt = "No program information"
+    setRtl(m.ovEpg, nowTxt, "font:MediumSystemFont", 28, 0)
+    setRtl(m.ovNext, nextTxt, "font:SmallSystemFont", 24, 0)
+    setBar(frac)
+end sub
+
+sub setBar(frac as Dynamic)
+    if frac < 0 then
+        m.ovBarBg.visible = false
+        m.ovBarFill.visible = false
+        return
+    end if
+    if frac > 1 then frac = 1
+    m.ovBarBg.visible = true
+    m.ovBarFill.visible = true
+    m.ovBarFill.width = Int(1760 * frac)
+end sub
+
+' put the channel list on the channel that is playing (and scrolled into view)
+sub showPlayingChannel()
+    if m.playingIndex < 0 then return
+    c = m.chList.content
+    if c = invalid then return
+    if m.playingIndex < c.getChildCount() then m.chList.jumpToItem = m.playingIndex
 end sub

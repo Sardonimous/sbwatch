@@ -51,6 +51,8 @@ sub playerKey(key as String)
             zap(1)
         else if key = "left" then
             openGuide()
+        else if key = "rewind" or key = "fastforward" then
+            showStatus("Rewind and fast-forward are not available on live channels", 2)
         end if
     end if
 end sub
@@ -68,11 +70,17 @@ end sub
 
 sub vodSeek(delta as Integer)
     dur = Int(m.video.duration)
-    target = Int(m.video.position) + delta
+    base = Int(m.video.position)
+    if m.seekDisplay <> invalid then
+        if nowSecs() - m.seekDisplay.t < 3 then base = m.seekDisplay.sp
+    end if
+    target = base + delta
     if target < 0 then target = 0
     if dur > 10 and target > dur - 5 then target = dur - 5
     m.video.seek = target
-    showStatus(fmtDur(target) + " / " + fmtDur(dur), 2)
+    m.seekDisplay = { sp: target, t: nowSecs() }
+    showOverlayFor(4)
+    updateVodBanner()
 end sub
 
 ' First OK shows the info screen, the next OK opens the playback options.
@@ -91,7 +99,7 @@ sub playerOk()
 end sub
 
 sub showInfo()
-    if m.vodPlaying then updateVodBanner()
+    updateBanner()
     m.ovHelp.text = "OK again: playback options     Play/Pause: pause / resume     A: favorite     B: captions     Back: stop"
     m.ovHelp.visible = true
     m.okPrompt = true
@@ -282,12 +290,31 @@ sub updateVodBanner()
     setLogo(m.ovLogo, d.icon)
     setRtl(m.ovName, d.title, "font:LargeBoldSystemFont", 36, 0)
     dur = Int(m.video.duration)
+    if dur <= 0 then dur = Int(Val(toS(d.dur)))
     posn = Int(m.video.position)
+    if m.seekDisplay <> invalid then
+        ' just after a seek the player still reports the old position: show the target
+        if nowSecs() - m.seekDisplay.t < 3 then
+            posn = m.seekDisplay.sp
+        else
+            m.seekDisplay = invalid
+        end if
+    end if
     txt = fmtDur(posn) + " / " + fmtDur(dur)
-    if dur > 0 then txt = txt + "     " + (posn * 100 \ dur).ToStr() + "%"
-    if m.video.state = "paused" then txt = txt + "     (paused)"
-    txt = txt + Chr(10) + "Left / Right: seek 10 s     Rewind / Fast-forward: 60 s     Replay: back 10 s"
+    frac = -1.0
+    if dur > 0 then
+        frac = posn / dur
+        txt = txt + "     " + (posn * 100 \ dur).ToStr() + "%"
+    end if
+    st = m.video.state
+    if st = "paused" then txt = txt + "     (paused)"
+    if st = "buffering" then txt = txt + "     (buffering)"
+    nextTxt = "Left / Right: seek 10 s     Rewind / Fast-forward: 60 s     Replay: back 10 s"
+    nx = nextEpisode(d)
+    if nx <> invalid then nextTxt = "NEXT  " + nx.title
     setRtl(m.ovEpg, txt, "font:MediumSystemFont", 28, 0)
+    setRtl(m.ovNext, nextTxt, "font:SmallSystemFont", 24, 0)
+    setBar(frac)
 end sub
 
 ' full details of a playback error go to the debug log (the on-screen message is brief)

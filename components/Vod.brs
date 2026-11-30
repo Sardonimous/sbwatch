@@ -726,9 +726,12 @@ sub onVodState()
     st = m.video.state
     if st = "buffering" then
         showStatus("Buffering ...", 0)
+        updateVodBanner()
+        showOverlayFor(60)
     else if st = "playing" then
         m.vodStarted = true
         hideStatus()
+        if not m.okPrompt then showOverlayFor(3)
         m.audioCheckTimer.control = "stop"
         m.audioCheckTimer.control = "start"
     else if st = "finished" then

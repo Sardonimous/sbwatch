@@ -159,6 +159,8 @@ sub closeGuide()
     m.guideOpen = false
     m.guide.visible = false
     m.chList.setFocus(true)
+    ' while watching, the guide moved the (hidden) list: put it back on the playing channel
+    if m.video.visible and not m.vodPlaying then showPlayingChannel()
     if not m.video.visible then scheduleEpg()
     updateHint()
 end sub

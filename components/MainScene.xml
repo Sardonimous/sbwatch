@@ -77,7 +77,10 @@
             <Poster id="ovLogo" translation="[80,878]" width="88" height="48" visible="false" loadDisplayMode="scaleToFit" loadWidth="176" loadHeight="96" />
             <Label id="ovName" translation="[184,870]" width="1656" height="56" vertAlign="bottom" font="font:LargeBoldSystemFont" color="0xFFFFFFFF" />
             <Label id="ovHelp" translation="[80,1042]" width="1760" height="30" visible="false" font="font:SmallestSystemFont" color="0x60A5FAFF" />
-            <Label id="ovEpg" translation="[80,950]" width="1760" height="82" wrap="true" font="font:MediumSystemFont" color="0xE0E6EDFF" />
+            <Label id="ovEpg" translation="[80,930]" width="1760" height="36" font="font:MediumSystemFont" color="0xE0E6EDFF" />
+            <Rectangle id="ovBarBg" translation="[80,974]" width="1760" height="8" color="0x3A4656FF" visible="false" />
+            <Rectangle id="ovBarFill" translation="[80,974]" width="0" height="8" color="0x2EA44FFF" visible="false" />
+            <Label id="ovNext" translation="[80,988]" width="1760" height="34" font="font:SmallSystemFont" color="0xA9B6C6FF" />
         </Group>
 
         <Group id="nerd" visible="false">

@@ -46,13 +46,14 @@ Credentials are stored in the Roku registry on the device, never in the package.
 | Favorites list | `*` | menu: Move (Up/Down, OK to drop, Back to cancel), Move to top, Remove |
 | Channel list | Replay | open the full guide |
 | Guide | Left/Right, Up/Down | program / channel; OK watch; Rewind/FF page; Replay = now; `*` favorite; Back close |
-| Watching (any mode) | OK | first press: info banner with a help line; second press (while the help is showing): playback options (guide, stream info, favorite, audio track, ...). OK also hides the stream info screen |
+| Watching (any mode) | OK | first press: info banner (now / next program, or the position in a movie, with a progress bar - it also appears while buffering and when seeking) with a help line; second press (while the help is showing): playback options (guide, stream info, favorite, audio track, ...). OK also hides the stream info screen |
 | Watching (any mode) | Play/Pause | pause / resume |
 | Watching (any mode) | A | add / remove favorite (an episode favorites its series) |
 | Watching (any mode) | B | closed captions on / off |
 | Watching (any mode) | `*` | playback options (same menu as the second OK) |
 | Watching (any mode) | Back | stop (returns to the list, or to the guide if you started from it) |
 | Watching Live TV | Up / Down, Left | previous / next channel, open the guide |
+| Watching Live TV | Rewind / Fast-forward | not available (ignored) |
 | Watching Movies / Series | Left / Right, Rewind / Fast-forward, Replay | seek 10 s, 60 s, back 10 s |
 | Watching Series | Up / Down | previous / next episode (from an episode list) |
 | Any list | A | add / remove favorite |
