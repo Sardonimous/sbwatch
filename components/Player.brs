@@ -53,6 +53,8 @@ sub playerKey(key as String)
             openGuide()
         else if key = "rewind" or key = "fastforward" then
             showStatus("Rewind and fast-forward are not available on live channels", 2)
+        else if key = "replay" then
+            previousChannel()
         end if
     end if
 end sub
@@ -100,7 +102,11 @@ end sub
 
 sub showInfo()
     updateBanner()
-    m.ovHelp.text = "OK again: playback options     Play/Pause: pause / resume     A: favorite     B: captions     Back: stop"
+    if m.vodPlaying then
+        m.ovHelp.text = "OK again: playback options     Play/Pause: pause / resume     A: favorite     B: captions     Back: stop"
+    else
+        m.ovHelp.text = "OK again: playback options     Play/Pause: pause / resume     Replay: previous channel     A: favorite     B: captions     Back: stop"
+    end if
     m.ovHelp.visible = true
     m.okPrompt = true
     showOverlayFor(8)
@@ -189,109 +195,28 @@ function currentAudioIndex(tracks as Object) as Integer
     return 0
 end function
 
-sub cycleAudioTrack()
-    tracks = audioTracksList()
-    n = tracks.Count()
-    if n < 2 then return
-    nxt = currentAudioIndex(tracks) + 1
-    if nxt >= n then nxt = 0
-    t = tracks[nxt]
-    if type(t) <> "roAssociativeArray" then return
-    if m.video.hasField("audioTrack") then m.video.audioTrack = toS(t.Track)
-    showStatus("Audio: " + audioTrackName(t), 4)
-end sub
-
 ' ---------------------------------------------------------------------
 ' Playback options (second OK press)
 ' ---------------------------------------------------------------------
-
-sub showPlayMenu()
-    labels = []
-    m.menuActs = []
-
-    if not m.vodPlaying then
-        labels.push("Open channel guide")
-        m.menuActs.push("guide")
-    end if
-
-    if not m.nerd.visible then
-        labels.push("Show stream info")
-        m.menuActs.push("info")
-    end if
-
-    favLbl = "Add to favorites"
-    if isFavPlaying() then favLbl = "Remove from favorites"
-    if m.vodPlaying then
-        if m.vod.kind = "episode" then favLbl = favLbl + "  (series)"
-    end if
-    labels.push(favLbl)
-    m.menuActs.push("fav")
-
-    if not m.vodPlaying then
-        swLbl = "Force MPEG-TS (.ts)"
-        if m.curExt = "ts" then swLbl = "Force HLS (.m3u8)"
-        labels.push(swLbl)
-        m.menuActs.push("fmt")
-
-        nxt = m.capChan + 1
-        if nxt > 4 then nxt = 1
-        labels.push("Caption channel: CC" + m.capChan.ToStr() + "  (select for CC" + nxt.ToStr() + ")")
-        m.menuActs.push("cap")
-    end if
-
-    tracks = audioTracksList()
-    if tracks.Count() > 1 then
-        cur = tracks[currentAudioIndex(tracks)]
-        nm = ""
-        if type(cur) = "roAssociativeArray" then nm = audioTrackName(cur)
-        labels.push("Audio track: " + nm + "  (select for next)")
-        m.menuActs.push("audio")
-    end if
-
-    title = m.playingName
-    if m.vodPlaying then title = m.vod.title
-    dlg = CreateObject("roSGNode", "StandardMessageDialog")
-    dlg.title = dlgTitle(title, "Playback options")
-    dlg.buttons = labels
-    dlg.observeField("buttonSelected", "onPlayMenu")
-    m.menuDlg = dlg
-    m.top.dialog = dlg
-end sub
-
-sub onPlayMenu(event as Object)
-    idx = event.getData()
-    m.menuDlg.close = true
-    if idx < 0 or idx >= m.menuActs.Count() then return
-    act = m.menuActs[idx]
-    if act = "guide" then
-        openGuide()
-    else if act = "info" then
-        toggleNerd()
-    else if act = "fav" then
-        toggleFavPlaying()
-    else if act = "fmt" then
-        if m.curExt = "m3u8" then
-            m.triedTs = true
-            startStream(m.playingId, "ts")
-        else
-            startStream(m.playingId, "m3u8")
-        end if
-    else if act = "cap" then
-        cycleCaptionChannel()
-    else if act = "audio" then
-        cycleAudioTrack()
-    end if
-end sub
 
 ' progress line + title shown for a movie / episode when OK is pressed
 sub updateVodBanner()
     d = m.vod
     if d = invalid then return
-    setLogo(m.ovLogo, d.icon)
+    ' no thumbnail in the banner
+    m.ovLogo.visible = false
+    m.ovName.translation = [80, 870]
+    m.ovName.width = 1760
     setRtl(m.ovName, d.title, "font:LargeBoldSystemFont", 36, 0)
-    dur = Int(m.video.duration)
-    if dur <= 0 then dur = Int(Val(toS(d.dur)))
-    posn = Int(m.video.position)
+
+    started = m.vodStarted
+    dur = 0
+    posn = m.vodStartAt
+    if started then
+        ' before playback starts the player still reports the previous title's length
+        dur = Int(m.video.duration)
+        posn = Int(m.video.position)
+    end if
     if m.seekDisplay <> invalid then
         ' just after a seek the player still reports the old position: show the target
         if nowSecs() - m.seekDisplay.t < 3 then
@@ -300,11 +225,20 @@ sub updateVodBanner()
             m.seekDisplay = invalid
         end if
     end if
-    txt = fmtDur(posn) + " / " + fmtDur(dur)
+
     frac = -1.0
-    if dur > 0 then
-        frac = posn / dur
-        txt = txt + "     " + (posn * 100 \ dur).ToStr() + "%"
+    if not started then
+        if posn > 0 then
+            txt = "Starting at " + fmtDur(posn)
+        else
+            txt = "Starting ..."
+        end if
+    else
+        txt = fmtDur(posn)
+        if dur > 0 then
+            txt = txt + " / " + fmtDur(dur) + "     " + (posn * 100 \ dur).ToStr() + "%"
+            frac = posn / dur
+        end if
     end if
     st = m.video.state
     if st = "paused" then txt = txt + "     (paused)"
@@ -338,5 +272,226 @@ sub onAudioCheck()
         msg = "No sound: the Roku cannot play this file's audio format"
         if toS(m.vod.ainfo) <> "" then msg = msg + " (" + toS(m.vod.ainfo) + ")"
         showStatus(msg, 8)
+    end if
+end sub
+
+' =====================================================================
+' Playback menu: an on-screen panel (Roku's dialogs cannot stay open while
+' their entries change). OK on Audio / Captions steps to the next choice and
+' leaves the menu open; Left / Right step back / forward; Back closes it.
+' =====================================================================
+
+sub playerInit()
+    m.menuOpen = false
+    m.menuActs = []
+    m.audioIdx = 0
+    m.capIdx = 0
+    m.capLast = 1
+    m.playMenu = m.top.findNode("playMenu")
+    m.pmTitle = m.top.findNode("pmTitle")
+    m.pmList = m.top.findNode("pmList")
+    m.pmList.observeField("itemSelected", "onPmSelected")
+end sub
+
+' Off, CC1-CC4 (in-band captions) and any subtitle tracks the file lists
+function captionOptions() as Object
+    opts = [{ label: "Off", track: "" }]
+    for n = 1 to 4
+        opts.push({ label: "CC" + n.ToStr(), track: "eia608/" + n.ToStr() })
+    end for
+    subs = fldOf(m.video, "availableSubtitleTracks")
+    if type(subs) = "roArray" then
+        for each t in subs
+            if type(t) = "roAssociativeArray" then
+                tn = firstS(t, ["TrackName"])
+                if tn <> "" and Left(LCase(tn), 6) <> "eia608" then
+                    nm = firstS(t, ["Description", "Language"])
+                    if nm = "" then nm = tn
+                    opts.push({ label: nm, track: tn })
+                end if
+            end if
+        end for
+    end if
+    return opts
+end function
+
+function captionLabel(i as Integer) as String
+    opts = captionOptions()
+    if i < 0 or i >= opts.Count() then return "Off"
+    return opts[i].label
+end function
+
+function captionIndexNow() as Integer
+    mode = toS(fldOf(m.video, "globalCaptionMode"))
+    if mode = "" or mode = "Off" then return 0
+    opts = captionOptions()
+    cur = toS(fldOf(m.video, "subtitleTrack"))
+    for i = 1 to opts.Count() - 1
+        if opts[i].track = cur then return i
+    end for
+    if m.capLast >= 1 and m.capLast < opts.Count() then return m.capLast
+    return 1
+end function
+
+sub applyCaptionIdx(i as Integer)
+    opts = captionOptions()
+    n = opts.Count()
+    if i < 0 then i = n - 1
+    if i >= n then i = 0
+    if i = 0 then
+        if m.video.hasField("globalCaptionMode") then m.video.globalCaptionMode = "Off"
+    else
+        if m.video.hasField("globalCaptionMode") then m.video.globalCaptionMode = "On"
+        if m.video.hasField("subtitleTrack") then m.video.subtitleTrack = opts[i].track
+        m.capLast = i
+        if i <= 4 then m.capChan = i
+    end if
+    m.capIdx = i
+end sub
+
+' B button: captions on / off (on = the last choice made)
+sub toggleCaptions()
+    mode = toS(fldOf(m.video, "globalCaptionMode"))
+    if mode = "" or mode = "Off" then
+        idx = m.capLast
+        if idx < 1 then idx = 1
+        applyCaptionIdx(idx)
+        showStatus("Captions on (" + captionLabel(m.capIdx) + ")", 3)
+    else
+        applyCaptionIdx(0)
+        showStatus("Captions off", 3)
+    end if
+end sub
+
+sub stepAudio(step as Integer)
+    tracks = audioTracksList()
+    n = tracks.Count()
+    if n < 2 then return
+    m.audioIdx = m.audioIdx + step
+    if m.audioIdx < 0 then m.audioIdx = n - 1
+    if m.audioIdx >= n then m.audioIdx = 0
+    t = tracks[m.audioIdx]
+    if type(t) = "roAssociativeArray" then
+        if m.video.hasField("audioTrack") then m.video.audioTrack = toS(t.Track)
+    end if
+end sub
+
+function playMenuItems() as Object
+    items = []
+    if not m.vodPlaying then items.push({ act: "guide", label: "Open channel guide" })
+    if not m.nerd.visible then items.push({ act: "info", label: "Show stream info" })
+
+    favLbl = "Add to favorites"
+    if isFavPlaying() then favLbl = "Remove from favorites"
+    if m.vodPlaying then
+        if m.vod.kind = "episode" then favLbl = favLbl + "  (series)"
+    end if
+    items.push({ act: "fav", label: favLbl })
+
+    if not m.vodPlaying then
+        swLbl = "Force MPEG-TS (.ts)"
+        if m.curExt = "ts" then swLbl = "Force HLS (.m3u8)"
+        items.push({ act: "fmt", label: swLbl })
+    end if
+
+    items.push({ act: "cap", label: "Captions:   <  " + captionLabel(m.capIdx) + "  >" })
+
+    tracks = audioTracksList()
+    n = tracks.Count()
+    if n > 1 then
+        nm = ""
+        if m.audioIdx < n then
+            if type(tracks[m.audioIdx]) = "roAssociativeArray" then nm = audioTrackName(tracks[m.audioIdx])
+        end if
+        items.push({ act: "audio", label: "Audio:   <  " + nm + "  >    " + (m.audioIdx + 1).ToStr() + " of " + n.ToStr() })
+    end if
+    return items
+end function
+
+sub refreshPlayMenu(keep as Integer)
+    items = playMenuItems()
+    m.menuActs = []
+    rows = []
+    for each it in items
+        m.menuActs.push(it.act)
+        rows.push({ title: it.label })
+    end for
+    node = CreateObject("roSGNode", "ContentNode")
+    node.update({ children: rows }, true)
+    m.pmList.content = node
+    if keep >= items.Count() then keep = items.Count() - 1
+    if keep > 0 then m.pmList.jumpToItem = keep
+end sub
+
+sub showPlayMenu()
+    if m.menuOpen then return
+    tracks = audioTracksList()
+    m.audioIdx = 0
+    if tracks.Count() > 0 then m.audioIdx = currentAudioIndex(tracks)
+    m.capIdx = captionIndexNow()
+    title = m.playingName
+    if m.vodPlaying then title = m.vod.title
+    setRtl(m.pmTitle, title, "font:MediumBoldSystemFont", 28, 0)
+    refreshPlayMenu(0)
+    m.playMenu.visible = true
+    m.menuOpen = true
+    m.pmList.setFocus(true)
+end sub
+
+sub closePlayMenu()
+    m.playMenu.visible = false
+    m.menuOpen = false
+    m.chList.setFocus(true)
+end sub
+
+sub stepMenuItem(act as String, step as Integer)
+    if act = "audio" then
+        stepAudio(step)
+    else if act = "cap" then
+        applyCaptionIdx(m.capIdx + step)
+    end if
+end sub
+
+sub onPmSelected(event as Object)
+    idx = event.getData()
+    if idx < 0 or idx >= m.menuActs.Count() then return
+    act = m.menuActs[idx]
+    if act = "cap" or act = "audio" then
+        stepMenuItem(act, 1)
+        refreshPlayMenu(idx)
+        return
+    end if
+    closePlayMenu()
+    if act = "guide" then
+        openGuide()
+    else if act = "info" then
+        toggleNerd()
+    else if act = "fav" then
+        toggleFavPlaying()
+    else if act = "fmt" then
+        if m.curExt = "m3u8" then
+            m.triedTs = true
+            startStream(m.playingId, "ts")
+        else
+            startStream(m.playingId, "m3u8")
+        end if
+    end if
+end sub
+
+' keys while the menu is showing (Left / Right reach the app because the list ignores them)
+sub menuKey(key as String)
+    if key = "back" or key = "options" then
+        closePlayMenu()
+    else if key = "left" or key = "right" then
+        idx = m.pmList.itemFocused
+        if idx >= 0 and idx < m.menuActs.Count() then
+            act = m.menuActs[idx]
+            if act = "cap" or act = "audio" then
+                step = 1
+                if key = "left" then step = -1
+                stepMenuItem(act, step)
+                refreshPlayMenu(idx)
+            end if
+        end if
     end if
 end sub

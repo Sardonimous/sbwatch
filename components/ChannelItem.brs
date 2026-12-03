@@ -8,6 +8,7 @@ sub init()
     m.name.font = f
     m.star = m.top.findNode("star")
     m.global.observeField("favIds", "refreshStar")
+    m.global.observeField("showLogos", "onLogosChange")
     m.global.observeField("showFavStars", "refreshStar")
 end sub
 
@@ -15,7 +16,7 @@ sub onContent()
     c = m.top.itemContent
     if c = invalid then return
     setRtl(m.name, c.title, m.latFont, 30, 0)
-    setLogo(m.logo, c.HDPosterUrl)
+    applyLayout(c)
     refreshStar()
 end sub
 
@@ -42,4 +43,22 @@ sub onFocus()
         m.name.color = "0xC8D1DCFF"
         m.name.repeatCount = 0
     end if
+end sub
+
+' channel logos only on Live TV lists; Movies / Series lists show names only
+sub applyLayout(c as Object)
+    if m.global.showLogos = true then
+        setLogo(m.logo, c.HDPosterUrl)
+        m.name.translation = [90, 0]
+        m.name.maxWidth = 580
+    else
+        m.logo.visible = false
+        m.name.translation = [14, 0]
+        m.name.maxWidth = 650
+    end if
+end sub
+
+sub onLogosChange()
+    c = m.top.itemContent
+    if c <> invalid then applyLayout(c)
 end sub

@@ -29,6 +29,7 @@ sub vodInit()
     m.seriesData = invalid
     m.pendingItem = invalid
     m.vodListIdx = -1
+    m.vodStartAt = 0
     m.infoCache = {}
     m.infoPending = {}
     m.itemMenuIdx = 0
@@ -694,6 +695,7 @@ sub startVod(d as Object, startAt as Integer)
     m.vodPlaying = true
     m.vodStarted = false
     m.vodFailed = false
+    m.vodStartAt = startAt
     seg = "movie"
     if d.kind = "episode" then seg = "series"
     url = m.server + "/" + seg + "/" + urlEnc(m.user) + "/" + urlEnc(m.pass) + "/" + d.id + "." + d.ext
@@ -706,6 +708,12 @@ sub startVod(d as Object, startAt as Integer)
     if fmt <> "" then c.streamFormat = fmt
     c.live = false
     if m.video.hasField("subtitleTrack") then m.video.subtitleTrack = ""
+    vtracks = []
+    for n = 1 to 4
+        vtracks.push({ Language: "eng", TrackName: "eia608/" + n.ToStr(), Description: "CC" + n.ToStr() })
+    end for
+    c.SubtitleTracks = vtracks
+    c.SubtitleConfig = { TrackName: "eia608/" + m.capChan.ToStr() }
     if startAt > 0 then c.PlayStart = startAt
     m.video.content = c
     m.video.visible = true
@@ -807,6 +815,19 @@ end sub
 sub vodListFocused()
     if m.nextPending <> invalid then cancelNext()
     idx = m.chList.itemFocused
+    if idx >= 0 and m.vodListIdx >= 0 and idx <> m.vodListIdx then
+        d = idx - m.vodListIdx
+        if d > 1 or d < -1 then
+            ' Rewind / Fast-forward page the hidden list: put the selection back and seek
+            m.chList.jumpToItem = m.vodListIdx
+            if d > 0 then
+                vodSeek(60)
+            else
+                vodSeek(-60)
+            end if
+            return
+        end if
+    end if
     if m.listKind <> "episodes" then
         ' movies: the hidden list must not wander while watching
         if idx <> m.vodListIdx and m.vodListIdx >= 0 then m.chList.jumpToItem = m.vodListIdx

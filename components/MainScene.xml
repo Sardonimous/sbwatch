@@ -90,6 +90,16 @@
         </Group>
 
         <Label id="idxStatus" translation="[1100,48]" width="760" horizAlign="right" visible="false" font="font:SmallSystemFont" color="0x8A97A6FF" />
+        <Group id="playMenu" visible="false">
+            <Rectangle translation="[1060,150]" width="780" height="570" color="0x0E141CF2" />
+            <Rectangle translation="[1060,150]" width="780" height="4" color="0x2563EBFF" />
+            <Label id="pmTitle" translation="[1090,170]" width="720" height="44" font="font:MediumBoldSystemFont" color="0xFFFFFFFF" />
+            <LabelList id="pmList" translation="[1090,230]" itemSize="[720,56]" numRows="7"
+                       vertFocusAnimationStyle="floatingFocus" color="0xC8D1DCFF" focusedColor="0xFFFFFFFF" />
+            <Label id="pmHint" translation="[1090,660]" width="720" height="36" font="font:SmallestSystemFont" color="0x8A97A6FF"
+                   text="OK: select     Left / Right: change audio / captions     Back: close" />
+        </Group>
+
         <Group id="statusBar" translation="[0,930]" visible="false">
             <Rectangle width="1920" height="80" color="0x000000CC" />
             <Label id="status" translation="[60,0]" width="1800" height="80" horizAlign="center" vertAlign="center"

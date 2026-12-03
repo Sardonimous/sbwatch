@@ -60,10 +60,11 @@ sub init()
     guideInit()
     searchInit()
     vodInit()
+    playerInit()
     m.catDefaultIdx = 3
     m.catFirstIdx = 4
     favInit()
-    m.global.addFields({ favIds: {}, showFavStars: true })
+    m.global.addFields({ favIds: {}, showFavStars: true, showLogos: true })
     refreshFavIds()
     m.hint = m.top.findNode("hint")
     m.top.observeField("focusedChild", "onFocusChange")
@@ -90,7 +91,6 @@ sub init()
     m.wiz = invalid
     m.dlg = invalid
     m.fdlg = invalid
-    m.menuDlg = invalid
 end sub
 
 ' ---------------------------------------------------------------------
@@ -446,6 +446,9 @@ sub showChannels(node as Object, emptyMsg as String)
         if m.mode = "live" or slk = "movies" or slk = "series" then showStars = true
     end if
     m.global.showFavStars = showStars
+    logos = false
+    if m.mode = "live" then logos = true
+    m.global.showLogos = logos
     m.chList.content = node
     updateHint()
     n = node.getChildCount()
@@ -775,6 +778,7 @@ sub onVideoState()
 end sub
 
 sub stopPlayback()
+    if m.menuOpen then closePlayMenu()
     cancelNext()
     m.pendingRecent = invalid
     wasVod = m.vodPlaying
@@ -792,6 +796,7 @@ sub stopPlayback()
     m.nerdHideTimer.control = "stop"
     hideStatus()
     m.chList.setFocus(true)
+    refreshDynamicList()
     if not wasVod then showPlayingChannel()
     scheduleEpg()
     updateHint()
@@ -874,7 +879,9 @@ sub updateNerd()
     lines.push("")
     if m.vodPlaying then
         lines.push("Playing:    " + m.vod.title)
-        lines.push("Position:   " + fmtDur(Int(v.position)) + " / " + fmtDur(Int(v.duration)) + "     State: " + v.state + "     Left / Right: seek 10 s     Rewind / Fast-forward: 60 s")
+        pt = "starting ..."
+        if m.vodStarted then pt = fmtDur(Int(v.position)) + " / " + fmtDur(Int(v.duration))
+        lines.push("Position:   " + pt + "     State: " + v.state + "     Left / Right: seek 10 s     Rewind / Fast-forward: 60 s")
         lines.push("Source:     " + UCase(m.vod.ext) + " file")
         if toS(m.vod.vinfo) <> "" or toS(m.vod.ainfo) <> "" then lines.push("Provider data:  video " + toS(m.vod.vinfo) + "     audio " + toS(m.vod.ainfo))
         pw = audioWarn(toS(m.vod.ainfo))
@@ -956,41 +963,7 @@ end sub
 
 
 ' B button: captions on / off (Roku's caption mode, as Roku asks apps to do)
-sub toggleCaptions()
-    mode = toS(fldOf(m.video, "globalCaptionMode"))
-    if mode = "" or mode = "Off" then
-        setCaptions(true)
-    else
-        setCaptions(false)
-    end if
-end sub
-
-sub setCaptions(on as Boolean)
-    if on then
-        if m.video.hasField("globalCaptionMode") then m.video.globalCaptionMode = "On"
-        if m.video.hasField("subtitleTrack") and not m.vodPlaying then m.video.subtitleTrack = "eia608/" + m.capChan.ToStr()
-        if m.vodPlaying then
-            showStatus("Captions on", 3)
-        else
-            showStatus("Captions on (CC" + m.capChan.ToStr() + ")", 3)
-        end if
-    else
-        if m.video.hasField("globalCaptionMode") then m.video.globalCaptionMode = "Off"
-        showStatus("Captions off", 3)
-    end if
-end sub
-
 ' Replay menu: cycle the caption channel CC1 -> CC2 -> CC3 -> CC4 -> CC1
-sub cycleCaptionChannel()
-    m.capChan = m.capChan + 1
-    if m.capChan > 4 then m.capChan = 1
-    if m.video.hasField("subtitleTrack") then m.video.subtitleTrack = "eia608/" + m.capChan.ToStr()
-    mode = toS(fldOf(m.video, "globalCaptionMode"))
-    state = "on"
-    if mode = "" or mode = "Off" then state = "off - press B to turn them on"
-    showStatus("Caption channel CC" + m.capChan.ToStr() + "  (captions are " + state + ")", 4)
-end sub
-
 ' ---------------------------------------------------------------------
 ' Favorites / recents (stored in the Roku registry; 32 KB app limit)
 ' ---------------------------------------------------------------------
@@ -1167,6 +1140,11 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
 
     if m.detailOpen then
         if key = "back" then closeDetail()
+        return true
+    end if
+
+    if m.menuOpen then
+        menuKey(key)
         return true
     end if
 
@@ -1428,6 +1406,13 @@ sub updateBanner()
         if nxt <> invalid then nextTxt = "NEXT  " + fmtTime(nxt.start) + " - " + fmtTime(nxt.stop) + "     " + nxt.title
     end if
     if nowTxt = "" then nowTxt = "No program information"
+    if m.ovLogo.visible then
+        m.ovName.translation = [184, 870]
+        m.ovName.width = 1656
+    else
+        m.ovName.translation = [80, 870]
+        m.ovName.width = 1760
+    end if
     setRtl(m.ovEpg, nowTxt, "font:MediumSystemFont", 28, 0)
     setRtl(m.ovNext, nextTxt, "font:SmallSystemFont", 24, 0)
     setBar(frac)
@@ -1447,8 +1432,55 @@ end sub
 
 ' put the channel list on the channel that is playing (and scrolled into view)
 sub showPlayingChannel()
-    if m.playingIndex < 0 then return
     c = m.chList.content
     if c = invalid then return
-    if m.playingIndex < c.getChildCount() then m.chList.jumpToItem = m.playingIndex
+    idx = -1
+    if m.playingId <> "" then
+        for i = 0 to c.getChildCount() - 1
+            if c.getChild(i).id = m.playingId then
+                idx = i
+                exit for
+            end if
+        end for
+    end if
+    if idx < 0 then idx = m.playingIndex
+    if idx >= 0 and idx < c.getChildCount() then
+        m.playingIndex = idx
+        m.chList.jumpToItem = idx
+    end if
+end sub
+
+' Favorites / Recently Watched change while you watch (A key, new recents): bring a list that
+' is on screen up to date when playback stops (a list with the same entries is left alone)
+sub refreshDynamicList()
+    node = invalid
+    if m.curCat = "__fav" then
+        node = nodeFromList(loadList(favKey()))
+        if m.mode = "vod" then decorateResume(node, "m")
+    else if m.curCat = "__rec" and m.mode = "live" then
+        node = nodeFromList(loadList("recents"))
+    end if
+    if node = invalid then return
+    c = m.chList.content
+    if c <> invalid then
+        same = true
+        if c.getChildCount() <> node.getChildCount() then
+            same = false
+        else
+            have = {}
+            for i = 0 to c.getChildCount() - 1
+                have[c.getChild(i).id] = true
+            end for
+            for i = 0 to node.getChildCount() - 1
+                if not have.DoesExist(node.getChild(i).id) then same = false
+            end for
+        end if
+        if same then return
+    end if
+    idx = m.chList.itemFocused
+    n = node.getChildCount()
+    m.chList.content = node
+    if n = 0 then return
+    if idx >= n then idx = n - 1
+    if idx > 0 then m.chList.jumpToItem = idx
 end sub
