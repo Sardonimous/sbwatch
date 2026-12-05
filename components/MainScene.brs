@@ -61,6 +61,7 @@ sub init()
     searchInit()
     vodInit()
     playerInit()
+    catPreviewInit()
     m.catDefaultIdx = 3
     m.catFirstIdx = 4
     favInit()
@@ -238,6 +239,7 @@ sub onCategories(event as Object)
     end for
     cnt = rebuildCats()
     m.chList.content = invalid
+    m.shownCat = ""
     if m.catFilter <> "" and cnt > 0 then
         m.catList.jumpToItem = m.catFirstIdx
     else
@@ -349,6 +351,7 @@ end sub
 ' ---------------------------------------------------------------------
 
 sub onCatSelected(event as Object)
+    m.previewCat = ""
     m.searchAfterLoad = invalid
     selectCategory(event.getData(), false)
 end sub
@@ -399,9 +402,10 @@ sub openFocusedCategory(wantGuide as Boolean)
     if cat = invalid then return
     if cat.id = "__filter" or cat.id = "__search" or cat.id = "__mode" then return
 
+    m.previewCat = ""
     c = m.chList.content
     keep = false
-    if c <> invalid and cat.id = m.curCat then
+    if c <> invalid and cat.id = m.shownCat then
         ' Favorites / Recently Watched / Continue Watching can change, so they are always rebuilt
         if cat.id <> "__fav" and cat.id <> "__rec" and cat.id <> "__cont" then
             if c.getChildCount() > 0 then keep = true
@@ -425,9 +429,11 @@ sub onStreams(event as Object)
     if t.state <> "stop" then return
     if t.param <> m.curCat then return
     if t.errorMsg <> "" then
+        wasPreview = (m.previewCat = t.param)
+        m.previewCat = ""
         m.guideAfterLoad = false
         m.searchAfterLoad = invalid
-        showStatus("Could not load the list: " + t.errorMsg, 0)
+        if not wasPreview then showStatus("Could not load the list: " + t.errorMsg, 0)
         return
     end if
     node = t.content
@@ -436,6 +442,10 @@ sub onStreams(event as Object)
 end sub
 
 sub showChannels(node as Object, emptyMsg as String)
+    preview = false
+    if m.previewCat <> "" and m.previewCat = m.curCat then preview = true
+    m.previewCat = ""
+    m.shownCat = m.curCat
     wantGuide = m.guideAfterLoad
     m.guideAfterLoad = false
     wantSearch = m.searchAfterLoad
@@ -453,13 +463,17 @@ sub showChannels(node as Object, emptyMsg as String)
     updateHint()
     n = node.getChildCount()
     if n = 0 then
-        showStatus(emptyMsg, 4)
-        m.catList.setFocus(true)
+        if not preview then
+            showStatus(emptyMsg, 4)
+            m.catList.setFocus(true)
+        end if
         return
     end if
     m.chList.jumpToItem = 0
-    m.chList.setFocus(true)
-    showStatus(n.ToStr() + " " + listNoun(), 3)
+    if not preview then
+        m.chList.setFocus(true)
+        showStatus(n.ToStr() + " " + listNoun(), 3)
+    end if
     scheduleEpg()
     if wantGuide and m.mode = "live" then openGuide()
     if wantSearch <> invalid then openPendingSearch(wantSearch)
@@ -1135,7 +1149,7 @@ end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
     lk = LCase(key)
-    if lk = "a" or lk = "b" then key = lk
+    if lk = "a" or lk = "b" or lk = "guide" then key = lk
     if not isKnownKey(key) then print "SBWatch: unhandled key name: "; key
 
     if m.detailOpen then
@@ -1172,6 +1186,9 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             guidePage(1)
         else if key = "replay" then
             guideNow()
+        else if key = "guide" then
+            closeGuide()
+            showPendingResults()
         else if key = "options" or key = "a" then
             item = currentFocusedItem()
             if item <> invalid then toggleFav(item.id, chanName(item), item.HDPosterUrl)
@@ -1195,6 +1212,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
 
     if key = "back" then
         if m.epgList.isInFocusChain() then
+            m.epgList.jumpToItem = 0
             m.chList.setFocus(true)
             return true
         else if m.chList.isInFocusChain() and m.chList.content <> invalid then
@@ -1230,6 +1248,23 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             cycleSort()
             return true
         end if
+    else if key = "play" then
+        if m.chList.isInFocusChain() then
+            cycleSort()
+            return true
+        else if m.catList.isInFocusChain() then
+            searchFocusedCategory()
+            return true
+        end if
+    else if key = "guide" then
+        if m.catList.isInFocusChain() then
+            m.searchAfterLoad = invalid
+            if m.mode = "live" then openFocusedCategory(true)
+            return true
+        else if m.chList.isInFocusChain() then
+            if m.mode = "live" then openGuide()
+            return true
+        end if
     else if key = "replay" then
         if m.catList.isInFocusChain() then
             m.searchAfterLoad = invalid
@@ -1241,6 +1276,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         end if
     else if key = "left" then
         if m.epgList.isInFocusChain() then
+            m.epgList.jumpToItem = 0
             m.chList.setFocus(true)
             return true
         else if m.chList.isInFocusChain() then
@@ -1253,6 +1289,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             openFocusedCategory(false)
             return true
         else if m.chList.isInFocusChain() and m.epgList.visible then
+            m.epgList.jumpToItem = 0
             m.epgList.setFocus(true)
             return true
         end if
@@ -1298,12 +1335,12 @@ sub updateHint()
         else
             txt = "MOVIES     OK: details and play     A: add / remove favorite"
         end if
-        if lk <> "seasons" and lk <> "episodes" and txt <> "" then txt = txt + "     B: sort"
+        if lk <> "seasons" and lk <> "episodes" and txt <> "" then txt = txt + "     B or Play/Pause: sort"
     else if m.catList.isInFocusChain() then
         if m.mode = "live" then
-            txt = "CATEGORIES     OK or Right: open     A: open and search     Replay: full guide     *: change provider     Back: exit"
+            txt = "CATEGORIES     OK or Right: open     A or Play/Pause: open and search     Replay: full guide     *: change provider     Back: exit"
         else
-            txt = "CATEGORIES     OK or Right: open     A: open and search     *: change provider     Back: exit"
+            txt = "CATEGORIES     OK or Right: open     A or Play/Pause: open and search     *: change provider     Back: exit"
         end if
     end if
     if txt <> "" then m.hint.text = txt
@@ -1359,7 +1396,7 @@ sub playDirect(id as String, name as String, icon as String)
 end sub
 
 function isKnownKey(key as String) as Boolean
-    known = ["back", "up", "down", "left", "right", "OK", "options", "replay", "rewind", "fastforward", "play", "info", "a", "b"]
+    known = ["back", "up", "down", "left", "right", "OK", "options", "replay", "rewind", "fastforward", "play", "info", "a", "b", "guide"]
     for each k in known
         if key = k then return true
     end for
@@ -1483,4 +1520,44 @@ sub refreshDynamicList()
     if n = 0 then return
     if idx >= n then idx = n - 1
     if idx > 0 then m.chList.jumpToItem = idx
+end sub
+
+' ---------------------------------------------------------------------
+' A category that stays highlighted for 1.5 s is fetched and shown in the list,
+' while the focus stays on the category list (OK / Right then enter it)
+' ---------------------------------------------------------------------
+
+sub catPreviewInit()
+    m.previewCat = ""
+    m.shownCat = ""
+    m.catDwell = m.top.findNode("catDwellTimer")
+    m.catDwell.observeField("fire", "onCatDwell")
+    m.catList.observeField("itemFocused", "onCatFocused")
+end sub
+
+sub onCatFocused()
+    m.catDwell.control = "stop"
+    m.catDwell.control = "start"
+end sub
+
+sub onCatDwell()
+    previewCategory(m.catList.itemFocused)
+end sub
+
+sub previewCategory(idx as Integer)
+    if idx < 0 then return
+    if not m.catList.isInFocusChain() then return
+    ' search results stay on screen until another category is opened with OK / Right
+    if m.shownCat = "__search" then return
+    if m.guideOpen or m.detailOpen or m.menuOpen or m.vodPlaying or m.video.visible then return
+    if m.favMove <> invalid or m.nextPending <> invalid then return
+    if m.searchAfterLoad <> invalid or m.guideAfterLoad then return
+    c0 = m.catList.content
+    if c0 = invalid then return
+    cat = c0.getChild(idx)
+    if cat = invalid then return
+    if cat.id = "__filter" or cat.id = "__search" or cat.id = "__mode" then return
+    if cat.id = m.shownCat then return
+    m.previewCat = cat.id
+    selectCategory(idx, false)
 end sub

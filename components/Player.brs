@@ -51,6 +51,8 @@ sub playerKey(key as String)
             zap(1)
         else if key = "left" then
             openGuide()
+        else if key = "guide" then
+            openGuide()
         else if key = "rewind" or key = "fastforward" then
             showStatus("Rewind and fast-forward are not available on live channels", 2)
         else if key = "replay" then
@@ -363,11 +365,11 @@ sub toggleCaptions()
     end if
 end sub
 
-sub stepAudio(step as Integer)
+sub stepAudio(dirn as Integer)
     tracks = audioTracksList()
     n = tracks.Count()
     if n < 2 then return
-    m.audioIdx = m.audioIdx + step
+    m.audioIdx = m.audioIdx + dirn
     if m.audioIdx < 0 then m.audioIdx = n - 1
     if m.audioIdx >= n then m.audioIdx = 0
     t = tracks[m.audioIdx]
@@ -444,11 +446,11 @@ sub closePlayMenu()
     m.chList.setFocus(true)
 end sub
 
-sub stepMenuItem(act as String, step as Integer)
+sub stepMenuItem(act as String, dirn as Integer)
     if act = "audio" then
-        stepAudio(step)
+        stepAudio(dirn)
     else if act = "cap" then
-        applyCaptionIdx(m.capIdx + step)
+        applyCaptionIdx(m.capIdx + dirn)
     end if
 end sub
 
@@ -487,9 +489,9 @@ sub menuKey(key as String)
         if idx >= 0 and idx < m.menuActs.Count() then
             act = m.menuActs[idx]
             if act = "cap" or act = "audio" then
-                step = 1
-                if key = "left" then step = -1
-                stepMenuItem(act, step)
+                dirn = 1
+                if key = "left" then dirn = -1
+                stepMenuItem(act, dirn)
                 refreshPlayMenu(idx)
             end if
         end if

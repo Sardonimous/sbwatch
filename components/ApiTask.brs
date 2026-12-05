@@ -89,7 +89,7 @@ sub parseList(json as Object, kind as String)
                 else if kind = "series" then
                     nm = toS(s.name)
                     if nm = "" then nm = "Series"
-                    items.push({ id: toS(s.series_id), title: nm, HDPosterUrl: toS(s.cover), rating: toS(s.rating), added: Int(Val(toS(s.last_modified))), year: yearOf(s) })
+                    items.push({ id: toS(s.series_id), title: nm, HDPosterUrl: toS(s.cover), rating: toS(s.rating), added: Int(Val(toS(s.last_modified))), year: yearOf(s), plot: toS(s.plot), genre: toS(s.genre) })
                 else
                     nm = toS(s.name)
                     if nm = "" then nm = "Channel"

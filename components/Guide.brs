@@ -137,16 +137,13 @@ sub openGuide()
     end if
     if not m.guideBuilt then buildGuide()
 
-    if m.gKeep and m.gBase > 0 then
-        m.gKeep = false
-    else
-        m.gKeep = false
-        now = nowSecs()
-        m.gBase = now - (now mod 1800)
-        m.gWin = m.gBase
-        m.gSel = now
-        m.gTop = 0
-    end if
+    ' whenever the guide is (re)opened it starts at the current time
+    m.gKeep = false
+    now = nowSecs()
+    m.gBase = now - (now mod 1800)
+    m.gWin = m.gBase
+    m.gSel = now
+    m.gTop = 0
     m.guideOpen = true
     m.overlay.visible = false
     m.guide.visible = true

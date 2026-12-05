@@ -110,6 +110,7 @@
         <Timer id="ovTimer" duration="5" repeat="false" />
         <Timer id="statusTimer" duration="3" repeat="false" />
         <Timer id="nerdTimer" duration="1" repeat="true" />
+        <Timer id="catDwellTimer" duration="1.5" repeat="false" />
         <Timer id="nextTimer" duration="1" repeat="true" />
         <Timer id="audioCheckTimer" duration="4" repeat="false" />
         <Timer id="resumeTimer" duration="15" repeat="true" />

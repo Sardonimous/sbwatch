@@ -40,7 +40,7 @@ Credentials are stored in the Roku registry on the device, never in the package.
 | Lists | Left / Right | move between category list, channel list, guide panel |
 | Category list | first rows | Search ...; Filter categories ... (the filter is remembered) |
 | Category list | Right | open the category (a list that is already showing it is kept, not fetched again) |
-| Category list | A | open the highlighted category (the list that is already showing it is kept), then search: channel / movie / series search is limited to that category, and the program-guide search covers its channel list |
+| Category list | A or Play/Pause | open the highlighted category (the list that is already showing it is kept), then search: channel / movie / series search is limited to that category, and the program-guide search covers its channel list |
 | Category list | Replay | Live TV: open the category and its full guide |
 | Channel list | `*` | add / remove favorite |
 | Favorites list | `*` | menu: Move (Up/Down, OK to drop, Back to cancel), Move to top, Remove |
@@ -58,7 +58,7 @@ Credentials are stored in the Roku registry on the device, never in the package.
 | Watching Movies / Series | Left / Right, Rewind / Fast-forward, Replay | seek 10 s, 60 s, back 10 s |
 | Watching Series | Up / Down | previous / next episode (from an episode list) |
 | Any list | A | add / remove favorite |
-| Channel, movie and series lists | B | cycle the sort order (temporary - never saved) |
+| Channel, movie and series lists | B or Play/Pause | cycle the sort order (temporary - never saved) |
 | Recently Watched, Continue Watching | `*` | remove this item / clear the list |
 
 Closed captions: SBWatch declares the in-band EIA-608 caption channels (CC1-CC4) to the Roku player, which is what makes the Roku show them (a decoder like ExoPlayer finds them by itself; Roku does not). Press **B** to turn captions on or off; the Replay menu item **Caption channel** cycles CC1 -> CC2 -> CC3 -> CC4. (You can also use Roku's Settings > Accessibility > Captions.) DVB / teletext subtitles are not supported by the Roku player.
@@ -70,8 +70,22 @@ The search and filter boxes ask Roku for full-word voice entry (hold the microph
 - The remote's streaming-service shortcut buttons (the "partner" buttons) are handled by the Roku system and are never sent to apps, so apps cannot use or block them. On remotes with programmable buttons they are assigned in the Roku settings.
 - Roku's built-in player decodes a fixed list of audio / video formats. A stream it cannot decode (for example "Unsupported AAC stream") cannot be played by an app; other players ship their own software decoders.
 
+## Remotes without A / B buttons
+Everything A and B do has another way:
+- **A (favorite):** during playback it is in the playback menu (second OK) - "Add to favorites"; in lists press `*` (channel / movie / series lists toggle the favorite; Recently Watched and Continue Watching have it in their `*` menu).
+- **A on a category (open and search):** press **Play/Pause** on a category.
+- **B (captions):** the playback menu has a **Captions** row - step to Off or a caption choice with Left / Right.
+- **B on a list (sort):** press **Play/Pause** on a channel / movie / series list.
+- **Guide button:** remotes that have one - if Roku sends it to apps under the name `guide` - open the full program guide from a Live TV category or channel list, or while watching, and close it again. If your Guide button does nothing, press it and look at the debug console (`telnet ROKU_IP 8085`): SBWatch logs the name of any key it does not recognize, and I can map it.
+
+## Category preview
+A category that stays highlighted for 1.5 seconds is fetched and shown in the list, while the focus stays in the category list. OK or Right then enters it without fetching it again. Search results stay on screen until you open a category.
+
 ## Press and hold
 Roku gives apps only a key-down and a key-up event, and the focused list consumes OK, so a press-and-hold of OK cannot be detected; the A and Replay buttons on the category list are used instead.
+
+## Program guide
+The full guide always opens at the current time (also when you return to it after playback), and the program panel next to the list starts at "now" whenever you enter it. On the Series list the description of the highlighted series is shown (and the series description is used for seasons and episodes that have none of their own).
 
 ## Long names scroll
 In the category and channel / movie / series lists, a name that does not fit is shown with "..." and scrolls sideways while its row is highlighted.

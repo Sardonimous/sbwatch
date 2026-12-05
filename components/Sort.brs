@@ -12,7 +12,7 @@
 ' one list item as a plain record (used to rebuild a list in a new order)
 function itemAA(ch as Object) as Object
     it = { id: ch.id, title: ch.title, HDPosterUrl: ch.HDPosterUrl }
-    for each f in ["rating", "ext", "dur", "plot", "season", "epnum", "et", "rkey", "added", "year", "cname"]
+    for each f in ["rating", "ext", "dur", "plot", "season", "epnum", "et", "rkey", "added", "year", "cname", "genre"]
         if ch.hasField(f) then it[f] = ch.getField(f)
     end for
     return it

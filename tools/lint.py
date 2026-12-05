@@ -15,6 +15,12 @@ for f in sorted(glob.glob('components/*.brs')+glob.glob('source/*.brs')):
         if re.match(r'^\s*sub run\(\)\s*$',l): continue
         for m_ in re.finditer(r'(?<![\.\w])(pos|tab|box|dim|eval|let|line_num|rem|objfun|getglobalaa|run)\b',code,re.I):
             print("RESERVED WORD",f,n,m_.group(1),"|",l.strip()); bad=True
+    # words that are only valid inside fixed syntax (for ... to ... step) must not be used as names
+    for n,l in enumerate(t.splitlines(),1):
+        code=re.sub(r'"[^"]*"','""',l).split("'")[0]
+        if re.match(r'^\s*for\b',code,re.I): continue
+        for m_ in re.finditer(r'(?<![\.\w])(step|next|goto|stop|to)\b(?!\s*:)',code,re.I):
+            print("KEYWORD USED AS A NAME",f,n,m_.group(1),"|",l.strip()); bad=True
 defs={d.lower() for d in re.findall(r'^(?:sub|function)\s+(\w+)',src,re.M|re.I)}
 calls=set(re.findall(r'(?<![\.\w])([a-zA-Z_]\w*)\(',src))
 bi={'createobject','len','left','right','mid','int','val','str','lcase','asc','chr','instr','parsejson','formatjson','type','wait','ucase','sleep','listdir','deletefile','readasciifile','writeasciifile','if','for','while','function','sub','and','or','not','each','track'}

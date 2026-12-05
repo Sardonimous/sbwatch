@@ -122,6 +122,7 @@ sub switchMode(newMode as String)
     m.listKind = "channels"
     m.allCats = []
     m.chList.content = invalid
+    m.shownCat = ""
     setRtl(m.chName, "", "font:MediumBoldSystemFont", 28, 0)
     setLogo(m.chLogo, "")
     m.vodPoster.visible = false
@@ -234,6 +235,12 @@ sub updateVodPanel(item as Object)
         pw = audioWarn(info.ainfo)
         if pw <> "" then txt = txt + "No sound expected: Roku cannot play " + info.ainfo + nl
     end if
+    if info = invalid and lk <> "episodes" and lk <> "seasons" then
+        imeta = nodeStr(item, "year")
+        g = nodeStr(item, "genre")
+        if g <> "" then imeta = joinMeta(imeta, g)
+        if imeta <> "" then txt = txt + imeta + nl
+    end if
     if lk = "episodes" then
         dur = Int(Val(nodeStr(item, "dur")))
         if dur > 0 then txt = txt + fmtDur(dur) + nl
@@ -243,6 +250,8 @@ sub updateVodPanel(item as Object)
     if e <> invalid then txt = txt + "Resume at " + fmtDur(e.p) + " of " + fmtDur(e.d) + nl
     plot = nodeStr(item, "plot")
     if plot = "" and info <> invalid then plot = info.plot
+    ' episodes and seasons without their own description show the series description
+    if plot = "" and m.seriesData <> invalid and (lk = "seasons" or lk = "episodes") then plot = m.seriesData.plot
     if Len(plot) > 330 then plot = Left(plot, 327) + "..."
     if plot <> "" then txt = txt + nl + plot + nl
     if wantInfo then txt = txt + nl + "Loading details ..." + nl
@@ -863,6 +872,10 @@ end function
 sub toggleFavFocused()
     item = currentFocusedItem()
     if item = invalid then return
+    toggleFavForItem(item)
+end sub
+
+sub toggleFavForItem(item as Object)
     lk = m.listKind
     if m.mode = "live" then
         toggleFav(item.id, chanName(item), item.HDPosterUrl)
@@ -887,7 +900,13 @@ sub showItemMenu()
     else
         dlg.message = ["Continue Watching"]
     end if
-    dlg.buttons = ["Remove this item", "Clear the whole list"]
+    btns = ["Remove this item", "Clear the whole list"]
+    if m.curCat = "__rec" or m.mode = "vod" then
+        favLbl = "Add to favorites"
+        if isFav(item.id) then favLbl = "Remove from favorites"
+        btns.push(favLbl)
+    end if
+    dlg.buttons = btns
     dlg.observeField("buttonSelected", "onItemMenu")
     m.itemDlg = dlg
     m.top.dialog = dlg
@@ -900,6 +919,11 @@ sub onItemMenu(event as Object)
     if c = invalid then return
     item = c.getChild(m.itemMenuIdx)
     if item = invalid then return
+
+    if idx = 2 then
+        toggleFavForItem(item)
+        return
+    end if
 
     if m.curCat = "__rec" then
         if idx = 0 then
