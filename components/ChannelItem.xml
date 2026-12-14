@@ -11,6 +11,8 @@
                 loadDisplayMode="scaleToFit" loadWidth="128" loadHeight="72" />
         <ScrollingLabel id="name" translation="[90,0]" maxWidth="580" height="56" vertAlign="center"
                         repeatCount="0" scrollSpeed="110" color="0xC8D1DCFF" />
+        <Poster id="check" uri="pkg:/images/check.png" translation="[682,14]" width="28" height="28" visible="false"
+                loadDisplayMode="scaleToFit" />
         <Poster id="star" uri="pkg:/images/star.png" translation="[682,14]" width="28" height="28" visible="false"
                 loadDisplayMode="scaleToFit" />
     </children>

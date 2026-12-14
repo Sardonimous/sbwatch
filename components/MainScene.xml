@@ -12,6 +12,7 @@
     <script type="text/brightscript" uri="pkg:/components/Vod.brs" />
     <script type="text/brightscript" uri="pkg:/components/Player.brs" />
     <script type="text/brightscript" uri="pkg:/components/Sort.brs" />
+    <script type="text/brightscript" uri="pkg:/components/Watched.brs" />
     <script type="text/brightscript" uri="pkg:/source/utils.brs" />
 
     <children>

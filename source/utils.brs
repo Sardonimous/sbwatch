@@ -24,8 +24,9 @@ end function
 
 sub regWrite(key as String, value as String)
     sec = CreateObject("roRegistrySection", "sbwatch")
-    sec.Write(key, value)
+    ok = sec.Write(key, value)
     sec.Flush()
+    if not ok then logLine("REGISTRY WRITE FAILED for '" + key + "' (" + value.Len().ToStr() + " bytes) - the 32 KB registry is full")
 end sub
 
 function normServer(s as String) as String

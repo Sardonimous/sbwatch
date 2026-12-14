@@ -7,6 +7,7 @@ sub init()
     m.latFont = f
     m.name.font = f
     m.star = m.top.findNode("star")
+    m.check = m.top.findNode("check")
     m.global.observeField("favIds", "refreshStar")
     m.global.observeField("showLogos", "onLogosChange")
     m.global.observeField("showFavStars", "refreshStar")
@@ -18,6 +19,7 @@ sub onContent()
     setRtl(m.name, c.title, m.latFont, 30, 0)
     applyLayout(c)
     refreshStar()
+    refreshCheck(c)
 end sub
 
 ' A star marks channels that are in Favorites (not shown on the Favorites list itself)
@@ -61,4 +63,13 @@ end sub
 sub onLogosChange()
     c = m.top.itemContent
     if c <> invalid then applyLayout(c)
+end sub
+
+' a green check marks watched episodes (and fully watched seasons)
+sub refreshCheck(c as Object)
+    show = false
+    if c.hasField("watched") then
+        if c.watched = 1 then show = true
+    end if
+    m.check.visible = show
 end sub

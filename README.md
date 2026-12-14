@@ -78,6 +78,9 @@ Everything A and B do has another way:
 - **B on a list (sort):** press **Play/Pause** on a channel / movie / series list.
 - **Guide button:** remotes that have one - if Roku sends it to apps under the name `guide` - open the full program guide from a Live TV category or channel list, or while watching, and close it again. If your Guide button does nothing, press it and look at the debug console (`telnet ROKU_IP 8085`): SBWatch logs the name of any key it does not recognize, and I can map it.
 
+## Watched episodes
+Episodes you have watched get a green check in the episode list, seasons show "(10 episodes, 6 watched)", and a highlighted series shows "Watched: N episodes". An episode is marked automatically when it finishes (or you reach about 95% of it); an episode list opens at the first episode you have not watched. **B or Play/Pause** on an episode list marks / unmarks the highlighted episode, on a season list marks / unmarks the whole season; the episode details screen has "Mark as watched". Marks are saved as season / episode numbers in compact ranges (newest series first, about 3000 characters, so the most recently watched series are kept) and are cleared if you change provider.
+
 ## Category preview
 A category that stays highlighted for 1.5 seconds is fetched and shown in the list, while the focus stays in the category list. OK or Right then enters it without fetching it again. Search results stay on screen until you open a category.
 
@@ -103,7 +106,7 @@ Releases are made from tags. `tools/release-notes.sh` prints notes for everythin
 Errors are echoed to the Roku debug console (`telnet ROKU_IP 8085`) with a time stamp: playback errors with the full error code / message / info, the video and audio formats and the (masked) stream URL, API failures, and a "no sound" check a few seconds after a movie starts. Every video state change is logged too.
 
 ## Movies and Series notes
-- Everything saved on the Roku shares its 32 KB registry: Live favorites (75), Movie favorites and Series favorites (40 each), Recently Watched (20) and resume points (newest 30). A resume point is saved after 30 seconds of viewing and cleared when you finish (95% watched).
+- Everything saved on the Roku shares its 32 KB registry: Live favorites (75), Movie favorites and Series favorites (about 35 each), Recently Watched (20), resume points (about 28) and watched episodes. A resume point is saved after 30 seconds of viewing and cleared when you finish (95% watched).
 - Playback uses the Roku player's own controls: OK pause / play, Left / Right and Rewind / Fast-forward to seek, `*` for audio and subtitle choices, Back to stop. B turns captions on / off.
 - Favorites exist separately for Live TV, Movies and Series (a series is favorited as a whole). Recently Watched and the program guide are for Live TV only. Resume data is cleared if you change provider.
 - Playback options include **Audio track** when a file has several audio tracks - useful when a movie plays without sound (the info screen lists each track and codec; the Roku cannot decode every audio format, e.g. DTS).

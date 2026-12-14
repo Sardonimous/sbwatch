@@ -226,6 +226,10 @@ sub updateVodPanel(item as Object)
     rating = nodeStr(item, "rating")
     if (rating = "" or rating = "0") and info <> invalid then rating = info.rating
     if rating <> "" and rating <> "0" then txt = "Rating: " + rating + nl
+    if lk = "series" then
+        wt = watchedTotal(item.id)
+        if wt > 0 then txt = txt + "Watched: " + wt.ToStr() + " episodes" + nl
+    end if
     if info <> invalid then
         meta = info.year
         if info.dur > 0 then meta = joinMeta(meta, fmtDur(info.dur))
@@ -348,18 +352,28 @@ sub onSeriesInfo(event as Object)
         showEpisodes(d.seasons[0])
     else
         m.listKind = "seasons"
-        showChannels(seasonsNode(d), "No seasons found.")
+        snode = seasonsNode(d)
+        showChannels(snode, "No seasons found.")
+        fs = firstUnwatchedIndex(snode)
+        if fs > 0 then m.chList.jumpToItem = fs
     end if
 end sub
 
 function seasonsNode(d as Object) as Object
     items = []
     for each s in d.seasons
-        label = "Season " + s.num.ToStr() + "   (" + s.eps.Count().ToStr() + " episodes)"
-        if s.num = 0 then label = "Specials   (" + s.eps.Count().ToStr() + " episodes)"
+        total = s.eps.Count()
+        wc = watchedAmong(d.id, s)
+        word = "Season " + s.num.ToStr()
+        if s.num = 0 then word = "Specials"
+        label = word + "   (" + total.ToStr() + " episodes"
+        if wc > 0 then label = label + ", " + wc.ToStr() + " watched"
+        label = label + ")"
+        flag = 0
+        if total > 0 and wc >= total then flag = 1
         icon = s.cover
         if icon = "" then icon = d.cover
-        items.push({ id: "s" + s.num.ToStr(), title: label, HDPosterUrl: icon })
+        items.push({ id: "s" + s.num.ToStr(), title: label, HDPosterUrl: icon, watched: flag })
     end for
     root = CreateObject("roSGNode", "ContentNode")
     root.update({ children: items }, true)
@@ -387,13 +401,17 @@ sub showEpisodes(season as Object)
         if et = "" then et = "Episode " + ep.num.ToStr()
         img = ep.image
         if img = "" then img = d.cover
-        items.push({ id: ep.id, title: "E" + two(ep.num) + "   " + et, HDPosterUrl: img, ext: ep.ext, dur: ep.dur, plot: ep.plot, season: season.num, epnum: ep.num, et: et })
+        items.push({ id: ep.id, title: "E" + two(ep.num) + "   " + et, HDPosterUrl: img, ext: ep.ext, dur: ep.dur, plot: ep.plot, season: season.num, epnum: ep.num, et: et, watched: 0 })
     end for
     root = CreateObject("roSGNode", "ContentNode")
     root.update({ children: items }, true)
     decorateResume(root, "e")
+    decorateWatched(root, d.id)
     m.listKind = "episodes"
     showChannels(root, "No episodes found.")
+    ' open at the first episode that has not been watched yet
+    fi = firstUnwatchedIndex(root)
+    if fi > 0 then m.chList.jumpToItem = fi
 end sub
 
 function episodeDetail(ep as Object, sNum as Integer) as Object
@@ -406,7 +424,7 @@ function episodeDetail(ep as Object, sNum as Integer) as Object
     if icon = "" then icon = d.cover
     meta = "Season " + sNum.ToStr() + "     Episode " + ep.num.ToStr()
     if ep.dur > 0 then meta = joinMeta(meta, fmtDur(ep.dur))
-    return { kind: "episode", key: "e" + ep.id, id: ep.id, title: d.name + "  -  S" + two(sNum) + "E" + two(ep.num) + "  " + et, icon: icon, ext: ext, plot: ep.plot, meta: meta, cast: "", dur: ep.dur, sid: d.id, season: sNum, vinfo: ep.vinfo, ainfo: ep.ainfo }
+    return { kind: "episode", key: "e" + ep.id, id: ep.id, title: d.name + "  -  S" + two(sNum) + "E" + two(ep.num) + "  " + et, icon: icon, ext: ext, plot: ep.plot, meta: meta, cast: "", dur: ep.dur, sid: d.id, season: sNum, epnum: ep.num, vinfo: ep.vinfo, ainfo: ep.ainfo }
 end function
 
 function episodeFromItem(item as Object) as Object
@@ -522,6 +540,12 @@ sub fillDetActions(d as Object, keepIdx as Integer)
     end if
     labels.push(favLbl)
     m.detActs.push("fav")
+    if d.kind = "episode" and Int(Val(toS(d.epnum))) > 0 then
+        wl = "Mark as watched"
+        if isWatched(d.sid, d.season, d.epnum) then wl = "Mark as not watched"
+        labels.push(wl)
+        m.detActs.push("watch")
+    end if
 
     items = []
     for each l in labels
@@ -548,6 +572,12 @@ sub onDetAction(event as Object)
     if act = "fav" then
         toggleFavDetail(d)
         fillDetActions(d, idx)
+        return
+    end if
+    if act = "watch" then
+        markWatched(d.sid, d.season, d.epnum, not isWatched(d.sid, d.season, d.epnum))
+        fillDetActions(d, idx)
+        refreshResumeLabels()
         return
     end if
     startAt = 0
@@ -599,18 +629,19 @@ end sub
 sub putResume(d as Object, posn as Integer, dur as Integer)
     icon = d.icon
     if Len(icon) > 140 then icon = ""
-    e = { k: d.key, p: posn, d: dur, t: nowSecs(), n: Left(d.title, 70), i: icon, x: d.ext, id: d.id, ty: "m", sid: "", se: 0 }
+    e = { k: d.key, p: posn, d: dur, t: nowSecs(), n: Left(d.title, 70), i: icon, x: d.ext, id: d.id, ty: "m", sid: "", se: 0, en: 0 }
     if d.kind = "episode" then
         e.ty = "e"
         e.sid = d.sid
         e.se = d.season
+        e.en = Int(Val(toS(d.epnum)))
     end if
     out = [e]
     for each x in loadResume()
         if x.k <> d.key and out.Count() < 30 then out.push(x)
     end for
     js = FormatJson(out)
-    while Len(js) > 5500 and out.Count() > 1
+    while Len(js) > 5000 and out.Count() > 1
         out.Pop()
         js = FormatJson(out)
     end while
@@ -641,7 +672,7 @@ sub openContinue(item as Object)
     if e.ty = "e" then kind = "episode"
     ext = e.x
     if ext = "" then ext = "mp4"
-    openDetail({ kind: kind, key: e.k, id: e.id, title: e.n, icon: e.i, ext: ext, plot: "", meta: "Stopped at " + fmtDur(e.p) + " of " + fmtDur(e.d), cast: "", dur: e.d, sid: e.sid, season: e.se, vinfo: "", ainfo: "" })
+    openDetail({ kind: kind, key: e.k, id: e.id, title: e.n, icon: e.i, ext: ext, plot: "", meta: "Stopped at " + fmtDur(e.p) + " of " + fmtDur(e.d), cast: "", dur: e.d, sid: e.sid, season: e.se, epnum: Int(Val(toS(e.en))), vinfo: "", ainfo: "" })
 end sub
 
 ' adds "   (resume 12:34)" to the titles of items that have saved progress
@@ -687,6 +718,7 @@ sub refreshResumeLabels()
         pre = "m"
         if lk = "episodes" then pre = "e"
         decorateResume(node, pre)
+        if lk = "episodes" and m.seriesData <> invalid then decorateWatched(node, m.seriesData.id)
     end if
     m.chList.content = node
     n = node.getChildCount()
@@ -772,6 +804,7 @@ sub onVodFinished()
         return
     end if
     removeResume(d.key)
+    markEpisodeDone(d)
     m.vodStarted = false
     nxt = nextEpisode(d)
     if nxt <> invalid then
@@ -794,6 +827,7 @@ sub saveVodProgress()
         removeResume(d.key)
     else if dur > 0 and (posn * 100 >= dur * 95 or dur - posn < 60) then
         removeResume(d.key)
+        markEpisodeDone(d)
     else
         putResume(d, posn, dur)
     end if
@@ -1032,7 +1066,7 @@ end sub
 ' how many favorites each list may hold (the Roku registry is only 32 KB)
 function favCap() as Integer
     if m.mode = "live" then return 75
-    return 40
+    return 35
 end function
 
 ' ---------------------------------------------------------------------

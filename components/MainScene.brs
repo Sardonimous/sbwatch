@@ -177,7 +177,11 @@ sub onKbButton(event as Object)
         regWrite("server", m.wiz.server)
         regWrite("user", m.wiz.user)
         regWrite("pass", m.wiz.pass)
-        if m.server <> m.wiz.server or m.user <> m.wiz.user then regWrite("resume", "")
+        if m.server <> m.wiz.server or m.user <> m.wiz.user then
+            regWrite("resume", "")
+            regWrite("watched", "")
+            m.watchedCache = invalid
+        end if
         m.server = m.wiz.server
         m.user = m.wiz.user
         m.pass = m.wiz.pass
@@ -1012,9 +1016,9 @@ function saveList(key as String, arr as Object) as Boolean
         packed.push(p)
     end for
     s = FormatJson(packed)
-    lim = 5200
+    lim = 4800
     if key = "favs" then lim = 11000
-    if key = "recents" then lim = 3200
+    if key = "recents" then lim = 2800
     if Len(s) > lim then return false
     regWrite(key, s)
     return true
@@ -1245,12 +1249,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     else if key = "b" then
         if m.chList.isInFocusChain() then
-            cycleSort()
+            listAltAction()
             return true
         end if
     else if key = "play" then
         if m.chList.isInFocusChain() then
-            cycleSort()
+            listAltAction()
             return true
         else if m.catList.isInFocusChain() then
             searchFocusedCategory()
@@ -1329,9 +1333,9 @@ sub updateHint()
         else if lk = "series" then
             txt = "SERIES     OK: open series     A: add / remove favorite"
         else if lk = "seasons" then
-            txt = "SEASONS     OK: open season     Back: back to the series list"
+            txt = "SEASONS     OK: open season     B or Play/Pause: mark season watched     Back: back to the series list"
         else if lk = "episodes" then
-            txt = "EPISODES     OK: details and play     Back: back to the seasons"
+            txt = "EPISODES     OK: details and play     B or Play/Pause: mark watched / not watched     Back: back to the seasons"
         else
             txt = "MOVIES     OK: details and play     A: add / remove favorite"
         end if
